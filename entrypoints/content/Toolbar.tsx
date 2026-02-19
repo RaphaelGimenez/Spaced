@@ -130,6 +130,45 @@ const CSS = `
     cursor: pointer; transition: r 0.1s;
   }
   .spaced-anchor-dot:hover circle { stroke: rgba(255,255,255,0.8); }
+
+  .spaced-modal-backdrop {
+    position: fixed; inset: 0; pointer-events: auto;
+    background: rgba(0,0,0,0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .spaced-modal {
+    background: rgba(18,18,22,0.97); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,0.11); border-radius: 14px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.65), 0 1px 0 rgba(255,255,255,0.05) inset;
+    width: 340px; max-width: calc(100vw - 40px); max-height: calc(100vh - 80px);
+    overflow-y: auto; padding: 20px 22px;
+    font-family: system-ui, sans-serif; color: rgba(255,255,255,0.7);
+  }
+  .spaced-modal-header {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;
+  }
+  .spaced-modal-title { font-size: 13.5px; font-weight: 600; color: #fff; letter-spacing: -0.01em; }
+  .spaced-modal-close {
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px; color: rgba(255,255,255,0.45); cursor: pointer;
+    width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; line-height: 1; transition: background 0.1s, color 0.1s;
+  }
+  .spaced-modal-close:hover { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.9); }
+  .spaced-modal-section { margin-bottom: 18px; }
+  .spaced-modal-section:last-child { margin-bottom: 0; }
+  .spaced-modal-section-title {
+    font-size: 9px; font-family: ui-monospace, monospace; text-transform: uppercase;
+    letter-spacing: 0.1em; color: rgba(255,255,255,0.28); margin-bottom: 8px;
+  }
+  .spaced-modal-row {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 12px; padding: 5px 0; font-size: 11.5px; line-height: 1.45;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .spaced-modal-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .spaced-modal-desc { color: rgba(255,255,255,0.45); font-size: 11px; flex: 1; }
+  .spaced-modal-keys { display: flex; gap: 3px; flex-shrink: 0; }
 `;
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -218,6 +257,73 @@ function AnchorIcon({ anchor }: { anchor: Anchor }) {
   );
 }
 
+function InfoIcon() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 11 11" fill="none" style={{ display: 'block' }}>
+      <circle cx="5.5" cy="5.5" r="4.5" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M5.5 5V8" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      <circle cx="5.5" cy="3.3" r="0.7" fill="currentColor" />
+    </svg>
+  );
+}
+
+type ShortcutRow = { keys: string[]; desc: string };
+
+const SHORTCUT_ROWS: ShortcutRow[] = [
+  { keys: ['⇧S', '⊚'],  desc: 'Resize 1 px at a time' },
+  { keys: ['⇧Q', '⊚'],  desc: 'Cycle preset sizes' },
+  { keys: ['⇧Y', '⊚'],  desc: 'Move up / down  (pinned)' },
+  { keys: ['⇧X', '⊚'],  desc: 'Move left / right  (pinned)' },
+  { keys: ['P'],         desc: 'Toggle place-on-click mode' },
+];
+
+function InfoModal({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="spaced-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="spaced-modal">
+        <div className="spaced-modal-header">
+          <span className="spaced-modal-title">How to use Spaced</span>
+          <button className="spaced-modal-close" onClick={onClose}>✕</button>
+        </div>
+
+        <div className="spaced-modal-section">
+          <div className="spaced-modal-section-title">Box</div>
+          <div className="spaced-modal-row">
+            <span>The box follows your cursor.</span>
+          </div>
+          <div className="spaced-modal-row">
+            <span>Click the box to <b style={{ color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>pin</b> it in place. Click again to unpin.</span>
+          </div>
+          <div className="spaced-modal-row">
+            <span>In <b style={{ color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>place mode</b>, click anywhere on the page to pin the box at the click position. The <b style={{ color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>origin</b> point aligns with the click.</span>
+          </div>
+        </div>
+
+        <div className="spaced-modal-section">
+          <div className="spaced-modal-section-title">Origin</div>
+          <div className="spaced-modal-row">
+            <span>Sets which point of the box stays fixed when resizing. Pick a corner, edge midpoint, or center from the 3×3 grid.</span>
+          </div>
+        </div>
+
+        <div className="spaced-modal-section">
+          <div className="spaced-modal-section-title">Keyboard shortcuts  <span style={{ opacity: 0.5 }}>(⊚ = scroll wheel)</span></div>
+          {SHORTCUT_ROWS.map(({ keys, desc }) => (
+            <div key={desc} className="spaced-modal-row">
+              <span className="spaced-modal-desc">{desc}</span>
+              <span className="spaced-modal-keys">
+                {keys.map((k) => (
+                  <span key={k} className="spaced-kbd">{k}</span>
+                ))}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
 function useToolbarDrag(initial: () => Pos) {
@@ -277,6 +383,7 @@ export function Toolbar({
   }));
   const [minimized, setMinimized] = useState(false);
   const [anchorOpen, setAnchorOpen] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
   const sliderPct = Math.min((size / 200) * 100, 100);
 
   function SnapBtn({ corner, label, title }: { corner: 'tl' | 'tr' | 'bl' | 'br'; label: string; title: string }) {
@@ -290,6 +397,7 @@ export function Toolbar({
   return (
     <>
       <style>{CSS}</style>
+      {showInfo && <InfoModal onClose={() => setShowInfo(false)} />}
       <div style={{ position: 'fixed', left: pos.x, top: pos.y, pointerEvents: 'auto' }}>
         <div
           ref={ref}
@@ -305,6 +413,13 @@ export function Toolbar({
           {/* Drag handle — always full width */}
           <div className="spaced-drag" onMouseDown={onMouseDown}>
             <div className="spaced-snap">
+              <button
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={() => setShowInfo(true)}
+                title="How to use"
+              >
+                <InfoIcon />
+              </button>
               <SnapBtn corner="tl" label="↖" title="Top-left" />
               <SnapBtn corner="bl" label="↙" title="Bottom-left" />
             </div>
