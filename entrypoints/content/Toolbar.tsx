@@ -161,6 +161,18 @@ function AnchorGrid({ anchor, onChange }: { anchor: Anchor; onChange: (a: Anchor
   );
 }
 
+function CrosshairIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 13 13" fill="none" style={{ display: 'block', flexShrink: 0 }}>
+      <circle cx="6.5" cy="6.5" r="2.5" stroke="currentColor" strokeWidth="1.5" />
+      <line x1="6.5" y1="0" x2="6.5" y2="3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <line x1="6.5" y1="9.5" x2="6.5" y2="13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <line x1="0" y1="6.5" x2="3.5" y2="6.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <line x1="9.5" y1="6.5" x2="13" y2="6.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 /** Tiny 3×3 dot grid shown inside the anchor toggle button */
 function AnchorIcon({ anchor }: { anchor: Anchor }) {
   const S = 13, P = 1.5, INNER = S - P * 2;
@@ -226,6 +238,8 @@ interface Props {
   activeShortcut: string | null;
   anchor: Anchor;
   onAnchorChange: (a: Anchor) => void;
+  placingMode: boolean;
+  onPlacingModeChange: (v: boolean) => void;
 }
 
 export function Toolbar({
@@ -233,6 +247,7 @@ export function Toolbar({
   outlines, onOutlinesChange,
   pinned, activeShortcut,
   anchor, onAnchorChange,
+  placingMode, onPlacingModeChange,
 }: Props) {
   const { pos, ref, onMouseDown, snapTo } = useToolbarDrag(() => ({
     x: window.innerWidth / 2 - 140,
@@ -325,6 +340,14 @@ export function Toolbar({
                   {outlines ? 'Hide outlines' : 'Outline elements'}
                 </button>
                 <button
+                  className={`spaced-tool-btn${placingMode ? ' anchor-active' : ''}`}
+                  style={{ flex: '0 0 auto', padding: '7px 10px' }}
+                  onClick={() => onPlacingModeChange(!placingMode)}
+                  title="Place at click (P)"
+                >
+                  <CrosshairIcon />
+                </button>
+                <button
                   className={`spaced-tool-btn${anchorOpen ? ' anchor-active' : ''}`}
                   style={{ flex: '0 0 auto', padding: '7px 10px' }}
                   onClick={() => setAnchorOpen((o) => !o)}
@@ -354,6 +377,10 @@ export function Toolbar({
                     );
                   },
                 )}
+                <div className={`spaced-hint${placingMode ? ' active' : ''}`}>
+                  <span className={`spaced-kbd${placingMode ? ' active' : ''}`}>P</span>
+                  <span className="spaced-hint-label">place</span>
+                </div>
               </div>
             </div>
 

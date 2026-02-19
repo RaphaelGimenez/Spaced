@@ -184,14 +184,57 @@ export default function SpacingOverlay() {
   const mousePos = useMousePos(active);
   const { outlines, setOutlines } = useOutlines(active);
   const [pinnedPos, setPinnedPos] = useState<Pos>({ x: 0, y: 0 });
-  const [pinned, { toggle: togglePin, close: unpin }] = useDisclosure(false);
+  const [pinned, { toggle: togglePin, close: unpin, open: pin }] = useDisclosure(false);
   const [anchor, setAnchor] = useState<Anchor>(DEFAULT_ANCHOR);
+  const [placingMode, setPlacingMode] = useState(false);
 
   useEffect(() => {
-    if (!active) unpin();
+    if (!active) { unpin(); setPlacingMode(false); }
   }, [active, unpin]);
 
   const { activeShortcut } = useKeyboardShortcuts(active, { size, saveSize, pinned, setPinnedPos });
+
+  // Stable ref for placing click handler
+  const placingRef = useRef({ anchor, size, pin, setPinnedPos });
+  useEffect(() => { placingRef.current = { anchor, size, pin, setPinnedPos }; });
+
+  // Crosshair cursor while placing
+  useEffect(() => {
+    if (!placingMode || !active) return;
+    const style = document.createElement('style');
+    style.id = '__spaced_cursor';
+    style.textContent = '*, *::before, *::after { cursor: crosshair !important; }';
+    document.head?.appendChild(style);
+    return () => style.remove();
+  }, [placingMode, active]);
+
+  // Place box on page click
+  useEffect(() => {
+    if (!placingMode || !active) return;
+    const onClick = (e: MouseEvent) => {
+      const host = document.getElementById('__spaced_host');
+      if (host && e.composedPath().includes(host)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const { anchor, size, pin, setPinnedPos } = placingRef.current;
+      setPinnedPos({ x: e.clientX, y: e.clientY });
+      pin();
+    };
+    document.addEventListener('click', onClick, { capture: true });
+    return () => document.removeEventListener('click', onClick, { capture: true });
+  }, [placingMode, active]);
+
+  // P key toggles placing mode
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'p') return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      setPlacingMode((v) => !v);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [active]);
 
   if (!active) return null;
 
@@ -217,6 +260,8 @@ export default function SpacingOverlay() {
         activeShortcut={activeShortcut}
         anchor={anchor}
         onAnchorChange={setAnchor}
+        placingMode={placingMode}
+        onPlacingModeChange={setPlacingMode}
       />
     </div>
   );
