@@ -32,7 +32,12 @@ const CSS = `
                 6px 10px 0 rgba(255,255,255,0.25);
   }
 
-  .spaced-columns { display: flex; overflow: hidden; }
+  .spaced-columns {
+    display: flex; overflow: hidden;
+    max-height: 600px;
+    transition: max-height 0.22s ease;
+  }
+  .spaced-columns.minimized { max-height: 0; }
 
   .spaced-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 280px; }
 
@@ -179,6 +184,17 @@ function CrosshairIcon() {
   );
 }
 
+function ChevronIcon({ up }: { up: boolean }) {
+  return (
+    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style={{ display: 'block' }}>
+      <path
+        d={up ? 'M2 6.5L5 3.5L8 6.5' : 'M2 3.5L5 6.5L8 3.5'}
+        stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /** Tiny 3×3 dot grid shown inside the anchor toggle button */
 function AnchorIcon({ anchor }: { anchor: Anchor }) {
   const S = 13, P = 1.5, INNER = S - P * 2;
@@ -259,6 +275,7 @@ export function Toolbar({
     x: window.innerWidth / 2 - 140,
     y: window.innerHeight - 170,
   }));
+  const [minimized, setMinimized] = useState(false);
   const [anchorOpen, setAnchorOpen] = useState(false);
   const sliderPct = Math.min((size / 200) * 100, 100);
 
@@ -295,11 +312,19 @@ export function Toolbar({
             <div className="spaced-snap">
               <SnapBtn corner="tr" label="↗" title="Top-right" />
               <SnapBtn corner="br" label="↘" title="Bottom-right" />
+              <button
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={() => setMinimized((m) => !m)}
+                title={minimized ? 'Expand' : 'Minimize'}
+                style={{ marginLeft: 2 }}
+              >
+                <ChevronIcon up={minimized} />
+              </button>
             </div>
           </div>
 
           {/* Two-column layout: controls | anchor panel */}
-          <div className="spaced-columns">
+          <div className={`spaced-columns${minimized ? ' minimized' : ''}`}>
 
             {/* Main controls */}
             <div className="spaced-body">
