@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { ACCENT, QUICK_SIZES, SNAP_MARGIN } from './constants';
-import type { Pos } from './constants';
+import type { Anchor, AnchorVal, Pos } from './constants';
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
@@ -32,7 +32,9 @@ const CSS = `
                 6px 10px 0 rgba(255,255,255,0.25);
   }
 
-  .spaced-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .spaced-columns { display: flex; overflow: hidden; }
+
+  .spaced-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 280px; }
 
   .spaced-size-row { display: flex; align-items: baseline; gap: 6px; }
   .spaced-size-label {
@@ -77,16 +79,110 @@ const CSS = `
 
   .spaced-divider { height: 1px; background: rgba(255,255,255,0.07); margin: 0 -14px; }
 
-  .spaced-outline-btn {
-    width: 100%; padding: 7px;
+  .spaced-tool-row { display: flex; gap: 6px; }
+  .spaced-tool-btn {
+    flex: 1; padding: 7px 6px;
     background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
     border-radius: 7px; color: rgba(255,255,255,0.5); font-size: 11.5px;
     font-family: system-ui, sans-serif; cursor: pointer;
     transition: background 0.1s, color 0.1s, border-color 0.1s; letter-spacing: 0.01em;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
   }
-  .spaced-outline-btn:hover { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.85); border-color: rgba(255,255,255,0.15); }
-  .spaced-outline-btn.active { background: rgba(255,100,60,0.12); border-color: rgba(255,100,60,0.45); color: #ff7a52; }
+  .spaced-tool-btn:hover { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.85); border-color: rgba(255,255,255,0.15); }
+  .spaced-tool-btn.active { background: rgba(255,100,60,0.12); border-color: rgba(255,100,60,0.45); color: #ff7a52; }
+  .spaced-tool-btn.anchor-active { background: ${ACCENT}18; border-color: ${ACCENT}66; color: ${ACCENT}; }
+
+  .spaced-hints { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 6px; }
+  .spaced-hint { display: flex; align-items: center; gap: 5px; }
+  .spaced-hint.dimmed { opacity: 0.35; }
+  .spaced-kbd {
+    font-family: ui-monospace, monospace; font-size: 9.5px; line-height: 1.5;
+    padding: 1px 5px; border-radius: 4px; white-space: nowrap;
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1);
+    color: rgba(255,255,255,0.3); transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  .spaced-kbd.active { background: ${ACCENT}25; border-color: ${ACCENT}70; color: ${ACCENT}; }
+  .spaced-hint-label { font-size: 10px; color: rgba(255,255,255,0.25); transition: color 0.12s; }
+  .spaced-hint.active .spaced-hint-label { color: rgba(255,255,255,0.7); }
+
+  .spaced-anchor-panel {
+    width: 0; overflow: hidden; flex-shrink: 0;
+    border-left: 1px solid transparent;
+    display: flex; align-items: center; justify-content: center;
+    transition: width 0.18s ease, border-color 0.18s;
+  }
+  .spaced-anchor-panel.open {
+    width: 108px;
+    border-left-color: rgba(255,255,255,0.07);
+  }
+  .spaced-anchor-dot {
+    cursor: pointer; transition: r 0.1s;
+  }
+  .spaced-anchor-dot:hover circle { stroke: rgba(255,255,255,0.8); }
 `;
+
+// ─── Sub-components ───────────────────────────────────────────────────────────
+
+const ANCHOR_POINTS: Anchor[] = [
+  { x: 0, y: 0 }, { x: 0.5, y: 0 }, { x: 1, y: 0 },
+  { x: 0, y: 0.5 }, { x: 0.5, y: 0.5 }, { x: 1, y: 0.5 },
+  { x: 0, y: 1 }, { x: 0.5, y: 1 }, { x: 1, y: 1 },
+];
+
+function AnchorGrid({ anchor, onChange }: { anchor: Anchor; onChange: (a: Anchor) => void }) {
+  const S = 80, P = 14, INNER = S - P * 2;
+  return (
+    <svg width={S} height={S} viewBox={`0 0 ${S} ${S}`} style={{ display: 'block' }}>
+      {/* Box outline */}
+      <rect x={P} y={P} width={INNER} height={INNER}
+        fill="none" stroke="rgba(255,255,255,0.13)" strokeWidth="1" />
+      {/* Center cross */}
+      <line x1={P + INNER / 2} y1={P} x2={P + INNER / 2} y2={P + INNER}
+        stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
+      <line x1={P} y1={P + INNER / 2} x2={P + INNER} y2={P + INNER / 2}
+        stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
+      {/* Anchor points */}
+      {ANCHOR_POINTS.map((pt) => {
+        const cx = P + pt.x * INNER;
+        const cy = P + pt.y * INNER;
+        const isActive = anchor.x === pt.x && anchor.y === pt.y;
+        return (
+          <circle key={`${pt.x}-${pt.y}`}
+            cx={cx} cy={cy} r={isActive ? 4.5 : 3.5}
+            fill={isActive ? ACCENT : 'rgba(255,255,255,0.06)'}
+            stroke={isActive ? ACCENT : 'rgba(255,255,255,0.35)'}
+            strokeWidth="1.5"
+            style={{ cursor: 'pointer', transition: 'all 0.1s' }}
+            onClick={() => onChange({ x: pt.x as AnchorVal, y: pt.y as AnchorVal })}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
+/** Tiny 3×3 dot grid shown inside the anchor toggle button */
+function AnchorIcon({ anchor }: { anchor: Anchor }) {
+  const S = 13, P = 1.5, INNER = S - P * 2;
+  return (
+    <svg width={S} height={S} viewBox={`0 0 ${S} ${S}`} style={{ display: 'block', flexShrink: 0 }}>
+      <rect x={P} y={P} width={INNER} height={INNER}
+        fill="none" stroke="currentColor" strokeWidth="0.8" strokeOpacity="0.4" />
+      {ANCHOR_POINTS.map((pt) => {
+        const cx = P + pt.x * INNER;
+        const cy = P + pt.y * INNER;
+        const isActive = anchor.x === pt.x && anchor.y === pt.y;
+        return (
+          <circle key={`${pt.x}-${pt.y}`} cx={cx} cy={cy}
+            r={isActive ? 1.8 : 1.1}
+            fill={isActive ? ACCENT : 'currentColor'}
+            fillOpacity={isActive ? 1 : 0.35}
+          />
+        );
+      })}
+    </svg>
+  );
+}
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
@@ -126,13 +222,23 @@ interface Props {
   onSizeChange: (val: number) => void;
   outlines: boolean;
   onOutlinesChange: (val: boolean) => void;
+  pinned: boolean;
+  activeShortcut: string | null;
+  anchor: Anchor;
+  onAnchorChange: (a: Anchor) => void;
 }
 
-export function Toolbar({ size, onSizeChange, outlines, onOutlinesChange }: Props) {
+export function Toolbar({
+  size, onSizeChange,
+  outlines, onOutlinesChange,
+  pinned, activeShortcut,
+  anchor, onAnchorChange,
+}: Props) {
   const { pos, ref, onMouseDown, snapTo } = useToolbarDrag(() => ({
     x: window.innerWidth / 2 - 140,
     y: window.innerHeight - 170,
   }));
+  const [anchorOpen, setAnchorOpen] = useState(false);
   const sliderPct = Math.min((size / 200) * 100, 100);
 
   function SnapBtn({ corner, label, title }: { corner: 'tl' | 'tr' | 'bl' | 'br'; label: string; title: string }) {
@@ -155,10 +261,10 @@ export function Toolbar({ size, onSizeChange, outlines, onOutlinesChange }: Prop
             backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
             borderRadius: 12, border: '1px solid rgba(255,255,255,0.1)',
             boxShadow: '0 8px 32px rgba(0,0,0,0.5), 0 1px 0 rgba(255,255,255,0.06) inset',
-            minWidth: 280, overflow: 'hidden', fontFamily: 'system-ui, sans-serif',
+            overflow: 'hidden', fontFamily: 'system-ui, sans-serif',
           }}
         >
-          {/* Drag handle */}
+          {/* Drag handle — always full width */}
           <div className="spaced-drag" onMouseDown={onMouseDown}>
             <div className="spaced-snap">
               <SnapBtn corner="tl" label="↖" title="Top-left" />
@@ -171,49 +277,100 @@ export function Toolbar({ size, onSizeChange, outlines, onOutlinesChange }: Prop
             </div>
           </div>
 
-          {/* Controls */}
-          <div className="spaced-body">
-            <div className="spaced-size-row">
-              <span className="spaced-size-label">Size</span>
-              <input
-                className="spaced-size-input"
-                type="number" min={1} max={512} value={size}
-                onChange={(e) => onSizeChange(e.target.valueAsNumber)}
-              />
-              <span className="spaced-size-unit">px</span>
-            </div>
+          {/* Two-column layout: controls | anchor panel */}
+          <div className="spaced-columns">
 
-            <div className="spaced-slider-wrap">
-              <div className="spaced-slider-track" />
-              <div className="spaced-slider-fill" style={{ width: `${sliderPct}%` }} />
-              <div className="spaced-slider-thumb" style={{ left: `${sliderPct}%` }} />
-              <input
-                className="spaced-slider"
-                type="range" min={1} max={200} value={Math.min(size, 200)}
-                onChange={(e) => onSizeChange(e.target.valueAsNumber)}
-              />
-            </div>
+            {/* Main controls */}
+            <div className="spaced-body">
+              <div className="spaced-size-row">
+                <span className="spaced-size-label">Size</span>
+                <input
+                  className="spaced-size-input"
+                  type="number" min={1} max={512} value={size}
+                  onChange={(e) => onSizeChange(e.target.valueAsNumber)}
+                />
+                <span className="spaced-size-unit">px</span>
+              </div>
 
-            <div className="spaced-presets">
-              {QUICK_SIZES.map((s) => (
+              <div className="spaced-slider-wrap">
+                <div className="spaced-slider-track" />
+                <div className="spaced-slider-fill" style={{ width: `${sliderPct}%` }} />
+                <div className="spaced-slider-thumb" style={{ left: `${sliderPct}%` }} />
+                <input
+                  className="spaced-slider"
+                  type="range" min={1} max={200} value={Math.min(size, 200)}
+                  onChange={(e) => onSizeChange(e.target.valueAsNumber)}
+                />
+              </div>
+
+              <div className="spaced-presets">
+                {QUICK_SIZES.map((s) => (
+                  <button
+                    key={s}
+                    className={`spaced-preset${size === s ? ' active' : ''}`}
+                    onClick={() => onSizeChange(s)}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+
+              <div className="spaced-divider" />
+
+              <div className="spaced-tool-row">
                 <button
-                  key={s}
-                  className={`spaced-preset${size === s ? ' active' : ''}`}
-                  onClick={() => onSizeChange(s)}
+                  className={`spaced-tool-btn${outlines ? ' active' : ''}`}
+                  onClick={() => onOutlinesChange(!outlines)}
                 >
-                  {s}
+                  {outlines ? 'Hide outlines' : 'Outline elements'}
                 </button>
-              ))}
+                <button
+                  className={`spaced-tool-btn${anchorOpen ? ' anchor-active' : ''}`}
+                  style={{ flex: '0 0 auto', padding: '7px 10px' }}
+                  onClick={() => setAnchorOpen((o) => !o)}
+                  title="Origin"
+                >
+                  <AnchorIcon anchor={anchor} />
+                </button>
+              </div>
+
+              <div className="spaced-divider" />
+
+              <div className="spaced-hints">
+                {([
+                  { key: 's', label: 'size',       icon: '↕' },
+                  { key: 'q', label: 'presets',    icon: '↕' },
+                  { key: 'y', label: 'vertical',   icon: '↕', needsPin: true },
+                  { key: 'x', label: 'horizontal', icon: '↔', needsPin: true },
+                ] as { key: string; label: string; icon: string; needsPin?: boolean }[]).map(
+                  ({ key, label, icon, needsPin }) => {
+                    const isActive = activeShortcut === key;
+                    const dimmed = needsPin && !pinned;
+                    return (
+                      <div key={key} className={`spaced-hint${isActive ? ' active' : ''}${dimmed ? ' dimmed' : ''}`}>
+                        <span className={`spaced-kbd${isActive ? ' active' : ''}`}>⇧{key.toUpperCase()} {icon}</span>
+                        <span className="spaced-hint-label">{label}</span>
+                      </div>
+                    );
+                  },
+                )}
+              </div>
             </div>
 
-            <div className="spaced-divider" />
+            {/* Anchor panel */}
+            <div className={`spaced-anchor-panel${anchorOpen ? ' open' : ''}`}>
+              <div>
+                <div style={{
+                  fontSize: 9, fontFamily: 'ui-monospace, monospace', textTransform: 'uppercase',
+                  letterSpacing: '0.08em', color: 'rgba(255,255,255,0.3)',
+                  textAlign: 'center', marginBottom: 4,
+                }}>
+                  Origin
+                </div>
+                <AnchorGrid anchor={anchor} onChange={onAnchorChange} />
+              </div>
+            </div>
 
-            <button
-              className={`spaced-outline-btn${outlines ? ' active' : ''}`}
-              onClick={() => onOutlinesChange(!outlines)}
-            >
-              {outlines ? 'Hide outlines' : 'Outline elements'}
-            </button>
           </div>
         </div>
       </div>

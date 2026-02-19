@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
-import { useDisclosure } from '@mantine/hooks';
-import { SpacingBox } from './SpacingBox';
-import { Toolbar } from './Toolbar';
-import { DEFAULT_SIZE } from './constants';
-import type { Pos } from './constants';
+import { useEffect, useRef, useState } from "react";
+import { useDisclosure } from "@mantine/hooks";
+import { SpacingBox } from "./SpacingBox";
+import { Toolbar } from "./Toolbar";
+import { DEFAULT_SIZE, DEFAULT_ANCHOR, QUICK_SIZES } from "./constants";
+import type { Anchor, Pos } from "./constants";
 
 // ─── Hooks ────────────────────────────────────────────────────────────────────
 
@@ -12,14 +12,14 @@ function useStorage() {
   const [size, setSize] = useState(DEFAULT_SIZE);
 
   useEffect(() => {
-    browser.storage.local.get(['active', 'size']).then((r) => {
-      if (typeof r.active === 'boolean') setActive(r.active);
-      if (typeof r.size === 'number') setSize(r.size);
+    browser.storage.local.get(["active", "size"]).then((r) => {
+      if (typeof r.active === "boolean") setActive(r.active);
+      if (typeof r.size === "number") setSize(r.size);
     });
 
     function onChange(changes: Record<string, { newValue?: unknown }>) {
-      if ('active' in changes) setActive(changes.active.newValue as boolean);
-      if ('size' in changes) setSize(changes.size.newValue as number);
+      if ("active" in changes) setActive(changes.active.newValue as boolean);
+      if ("size" in changes) setSize(changes.size.newValue as number);
     }
     browser.storage.onChanged.addListener(onChange);
     return () => browser.storage.onChanged.removeListener(onChange);
@@ -39,15 +39,16 @@ function useMousePos(active: boolean) {
 
   useEffect(() => {
     if (!active) return;
-    const onMove = (e: MouseEvent) => setMousePos({ x: e.clientX, y: e.clientY });
-    document.addEventListener('mousemove', onMove);
+    const onMove = (e: MouseEvent) =>
+      setMousePos({ x: e.clientX, y: e.clientY });
+    document.addEventListener("mousemove", onMove);
 
-    const iframes = Array.from(document.querySelectorAll('iframe'));
+    const iframes = Array.from(document.querySelectorAll("iframe"));
     const saved = iframes.map((f) => f.style.pointerEvents);
-    iframes.forEach((f) => (f.style.pointerEvents = 'none'));
+    iframes.forEach((f) => (f.style.pointerEvents = "none"));
 
     return () => {
-      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener("mousemove", onMove);
       iframes.forEach((f, i) => (f.style.pointerEvents = saved[i]));
     };
   }, [active]);
@@ -58,24 +59,32 @@ function useMousePos(active: boolean) {
 function useOutlines(active: boolean) {
   const [outlines, setOutlines] = useState(false);
 
-  useEffect(() => { if (!active) setOutlines(false); }, [active]);
+  useEffect(() => {
+    if (!active) setOutlines(false);
+  }, [active]);
 
   useEffect(() => {
-    const ID = '__spaced_outlines';
+    const ID = "__spaced_outlines";
     const css = `* { outline: 1px solid rgba(255,100,60,0.55) !important; }`;
 
     function inject(doc: Document) {
       if (doc.getElementById(ID)) return;
-      const el = doc.createElement('style');
+      const el = doc.createElement("style");
       el.id = ID;
       el.textContent = css;
       doc.head?.appendChild(el);
     }
-    function eject(doc: Document) { doc.getElementById(ID)?.remove(); }
+    function eject(doc: Document) {
+      doc.getElementById(ID)?.remove();
+    }
     function forEachFrame(fn: (doc: Document) => void) {
       fn(document);
-      document.querySelectorAll('iframe').forEach((f) => {
-        try { if (f.contentDocument) fn(f.contentDocument); } catch { /* cross-origin */ }
+      document.querySelectorAll("iframe").forEach((f) => {
+        try {
+          if (f.contentDocument) fn(f.contentDocument);
+        } catch {
+          /* cross-origin */
+        }
       });
     }
 
@@ -90,6 +99,84 @@ function useOutlines(active: boolean) {
   return { outlines, setOutlines };
 }
 
+const SHORTCUT_KEYS = ['s', 'q', 'y', 'x'] as const;
+type ShortcutKey = typeof SHORTCUT_KEYS[number];
+
+function useKeyboardShortcuts(
+  active: boolean,
+  deps: {
+    size: number;
+    saveSize: (n: number) => void;
+    pinned: boolean;
+    setPinnedPos: (fn: (prev: Pos) => Pos) => void;
+  },
+) {
+  const ref = useRef(deps);
+  useEffect(() => { ref.current = deps; });
+
+  const [activeShortcut, setActiveShortcut] = useState<ShortcutKey | null>(null);
+
+  useEffect(() => {
+    if (!active) { setActiveShortcut(null); return; }
+
+    const held = new Set<string>();
+
+    function updateHint(shiftHeld: boolean) {
+      if (!shiftHeld) { setActiveShortcut(null); return; }
+      const key = SHORTCUT_KEYS.find((k) => held.has(k));
+      setActiveShortcut(key ?? null);
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      held.add(e.key.toLowerCase());
+      updateHint(e.shiftKey);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      held.delete(e.key.toLowerCase());
+      updateHint(e.shiftKey);
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (!e.shiftKey) return;
+      const { size, saveSize, pinned, setPinnedPos } = ref.current;
+      const dir = e.deltaY < 0 ? 1 : -1;
+
+      if (held.has('s')) {
+        e.preventDefault();
+        saveSize(size + dir);
+      } else if (held.has('q')) {
+        e.preventDefault();
+        const idx = QUICK_SIZES.indexOf(size);
+        let next: number;
+        if (idx >= 0) {
+          next = Math.max(0, Math.min(QUICK_SIZES.length - 1, idx + dir));
+        } else {
+          const above = QUICK_SIZES.findIndex((s) => s > size);
+          next = dir > 0
+            ? (above >= 0 ? above : QUICK_SIZES.length - 1)
+            : (above > 0 ? above - 1 : 0);
+        }
+        saveSize(QUICK_SIZES[next]);
+      } else if (pinned) {
+        if (held.has('y'))      { e.preventDefault(); setPinnedPos((p) => ({ ...p, y: p.y - dir })); }
+        else if (held.has('x')) { e.preventDefault(); setPinnedPos((p) => ({ ...p, x: p.x - dir })); }
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
+    document.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      setActiveShortcut(null);
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keyup', onKeyUp);
+      document.removeEventListener('wheel', onWheel);
+    };
+  }, [active]);
+
+  return { activeShortcut };
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function SpacingOverlay() {
@@ -98,26 +185,38 @@ export default function SpacingOverlay() {
   const { outlines, setOutlines } = useOutlines(active);
   const [pinnedPos, setPinnedPos] = useState<Pos>({ x: 0, y: 0 });
   const [pinned, { toggle: togglePin, close: unpin }] = useDisclosure(false);
+  const [anchor, setAnchor] = useState<Anchor>(DEFAULT_ANCHOR);
 
-  useEffect(() => { if (!active) unpin(); }, [active, unpin]);
+  useEffect(() => {
+    if (!active) unpin();
+  }, [active, unpin]);
+
+  const { activeShortcut } = useKeyboardShortcuts(active, { size, saveSize, pinned, setPinnedPos });
 
   if (!active) return null;
 
   const boxPos = pinned ? pinnedPos : mousePos;
 
   function handleBoxClick() {
-    if (!pinned) setPinnedPos(mousePos);
+    if (!pinned) setPinnedPos({
+      x: mousePos.x + (anchor.x - 0.5) * size,
+      y: mousePos.y + (anchor.y - 0.5) * size,
+    });
     togglePin();
   }
 
   return (
     <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 2147483646 }}>
-      <SpacingBox pos={boxPos} size={size} onClick={handleBoxClick} />
+      <SpacingBox pos={boxPos} size={size} anchor={pinned ? anchor : { x: 0.5, y: 0.5 }} onClick={handleBoxClick} />
       <Toolbar
         size={size}
         onSizeChange={saveSize}
         outlines={outlines}
         onOutlinesChange={setOutlines}
+        pinned={pinned}
+        activeShortcut={activeShortcut}
+        anchor={anchor}
+        onAnchorChange={setAnchor}
       />
     </div>
   );

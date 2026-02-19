@@ -1,14 +1,16 @@
 import { ACCENT } from './constants';
-import type { Pos } from './constants';
+import type { Anchor, Pos } from './constants';
 
 interface Props {
   pos: Pos;
   size: number;
+  anchor: Anchor;
   onClick: () => void;
 }
 
-export function SpacingBox({ pos, size, onClick }: Props) {
-  const half = size / 2;
+export function SpacingBox({ pos, size, anchor, onClick }: Props) {
+  const left = pos.x - anchor.x * size;
+  const top  = pos.y - anchor.y * size;
 
   return (
     <>
@@ -16,8 +18,7 @@ export function SpacingBox({ pos, size, onClick }: Props) {
         onClick={onClick}
         style={{
           position: 'absolute',
-          left: pos.x - half, top: pos.y - half,
-          width: size, height: size,
+          left, top, width: size, height: size,
           border: `2px solid ${ACCENT}`,
           backgroundColor: `${ACCENT}26`,
           boxSizing: 'border-box',
@@ -27,7 +28,8 @@ export function SpacingBox({ pos, size, onClick }: Props) {
       <div
         style={{
           position: 'absolute',
-          left: pos.x + half + 6, top: pos.y - half,
+          left: left + size + 6,
+          top,
           background: ACCENT, color: '#fff',
           fontSize: 11, fontFamily: 'ui-monospace, monospace',
           padding: '1px 5px', borderRadius: 3,
