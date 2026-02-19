@@ -79,31 +79,37 @@ const CSS = `
 
   .spaced-divider { height: 1px; background: rgba(255,255,255,0.07); margin: 0 -14px; }
 
-  .spaced-tool-row { display: flex; gap: 6px; }
+  .spaced-tool-row { display: flex; gap: 5px; }
   .spaced-tool-btn {
-    flex: 1; padding: 7px 6px;
+    flex: 1; padding: 7px 8px;
     background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 7px; color: rgba(255,255,255,0.5); font-size: 11.5px;
+    border-radius: 8px; color: rgba(255,255,255,0.5); font-size: 11.5px;
     font-family: system-ui, sans-serif; cursor: pointer;
     transition: background 0.1s, color 0.1s, border-color 0.1s; letter-spacing: 0.01em;
-    display: flex; align-items: center; justify-content: center; gap: 6px;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
   }
-  .spaced-tool-btn:hover { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.85); border-color: rgba(255,255,255,0.15); }
-  .spaced-tool-btn.active { background: rgba(255,100,60,0.12); border-color: rgba(255,100,60,0.45); color: #ff7a52; }
-  .spaced-tool-btn.anchor-active { background: ${ACCENT}18; border-color: ${ACCENT}66; color: ${ACCENT}; }
+  .spaced-tool-btn:hover { background: rgba(255,255,255,0.09); color: rgba(255,255,255,0.85); border-color: rgba(255,255,255,0.14); }
+  .spaced-tool-btn.active { background: rgba(255,100,60,0.09); border-color: rgba(255,100,60,0.38); color: #e87a58; }
+  .spaced-tool-btn.active:hover { background: rgba(255,100,60,0.15); }
+  .spaced-tool-btn.anchor-active { background: ${ACCENT}15; border-color: ${ACCENT}55; color: ${ACCENT}; }
+  .spaced-tool-btn.anchor-active:hover { background: ${ACCENT}22; }
+  .spaced-btn-key {
+    font-family: ui-monospace, monospace; font-size: 9px;
+    opacity: 0.6; line-height: 1; letter-spacing: 0;
+  }
 
-  .spaced-hints { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 6px; }
+  .spaced-hints { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 16px; }
   .spaced-hint { display: flex; align-items: center; gap: 5px; }
-  .spaced-hint.dimmed { opacity: 0.35; }
+  .spaced-hint.dimmed { opacity: 0.3; }
   .spaced-kbd {
-    font-family: ui-monospace, monospace; font-size: 9.5px; line-height: 1.5;
-    padding: 1px 5px; border-radius: 4px; white-space: nowrap;
-    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1);
-    color: rgba(255,255,255,0.3); transition: background 0.12s, border-color 0.12s, color 0.12s;
+    font-family: ui-monospace, monospace; font-size: 9px; line-height: 1.5;
+    padding: 1px 4px; border-radius: 3px; white-space: nowrap;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.09);
+    color: rgba(255,255,255,0.28); transition: background 0.12s, border-color 0.12s, color 0.12s;
   }
-  .spaced-kbd.active { background: ${ACCENT}25; border-color: ${ACCENT}70; color: ${ACCENT}; }
-  .spaced-hint-label { font-size: 10px; color: rgba(255,255,255,0.25); transition: color 0.12s; }
-  .spaced-hint.active .spaced-hint-label { color: rgba(255,255,255,0.7); }
+  .spaced-kbd.active { background: ${ACCENT}22; border-color: ${ACCENT}60; color: ${ACCENT}; }
+  .spaced-hint-label { font-size: 10px; color: rgba(255,255,255,0.22); transition: color 0.12s; }
+  .spaced-hint.active .spaced-hint-label { color: rgba(255,255,255,0.75); }
 
   .spaced-anchor-panel {
     width: 0; overflow: hidden; flex-shrink: 0;
@@ -346,6 +352,7 @@ export function Toolbar({
                   title="Place at click (P)"
                 >
                   <CrosshairIcon />
+                  <span className="spaced-btn-key">P</span>
                 </button>
                 <button
                   className={`spaced-tool-btn${anchorOpen ? ' anchor-active' : ''}`}
@@ -377,10 +384,6 @@ export function Toolbar({
                     );
                   },
                 )}
-                <div className={`spaced-hint${placingMode ? ' active' : ''}`}>
-                  <span className={`spaced-kbd${placingMode ? ' active' : ''}`}>P</span>
-                  <span className="spaced-hint-label">place</span>
-                </div>
               </div>
             </div>
 
