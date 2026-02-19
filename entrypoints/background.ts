@@ -1,3 +1,6 @@
 export default defineBackground(() => {
-  console.log('Hello background!', { id: browser.runtime.id });
+  browser.action.onClicked.addListener(async () => {
+    const result = await browser.storage.local.get('active');
+    await browser.storage.local.set({ active: !result.active });
+  });
 });
